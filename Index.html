@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT-Quest: Stage 3 Lock</title>
+    <style>
+        :root { --main: #8e44ad; --gold: #f1c40f; --success: #27ae60; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f4ecf7; margin: 0; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
+        header { background: var(--main); color: white; width: 100%; padding: 20px 0; text-align: center; border-bottom: 4px solid var(--gold); }
+        .container { max-width: 450px; width: 90%; background: white; margin: 20px; padding: 25px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        
+        .btn-lang { background: none; border: 1px solid var(--main); color: var(--main); padding: 5px 10px; cursor: pointer; border-radius: 10px; margin: 5px; }
+        .btn-lang.active { background: var(--main); color: white; }
+
+        input { width: 100%; padding: 15px; margin: 15px 0; border: 2px solid #ddd; border-radius: 10px; font-size: 18px; text-align: center; box-sizing: border-box; }
+        .btn-main { width: 100%; padding: 15px; background: var(--main); color: white; border: none; border-radius: 10px; font-size: 18px; font-weight: bold; cursor: pointer; }
+
+        #quiz-area { display: none; }
+        .option { display: block; width: 100%; padding: 12px; margin: 10px 0; border: 2px solid #eee; border-radius: 10px; cursor: pointer; transition: 0.3s; box-sizing: border-box; }
+        .option:hover { background: #f8f0ff; border-color: var(--main); }
+        .option.correct { background: #d4edda; border-color: #28a745; }
+        .option.wrong { background: #f8d7da; border-color: #dc3545; }
+        
+        #final-screen { display: none; text-align: center; }
+        .teacher-img { width: 100%; max-width: 300px; border-radius: 15px; border: 3px solid var(--gold); margin: 15px 0; }
+        .instruction-box { background: #fff3cd; color: #856404; padding: 15px; border-radius: 10px; font-weight: bold; border: 2px dashed #856404; }
+    </style>
+</head>
+<body>
+
+<header><h2 id="h-title">3-БЕКЕТ: ҚҰПИЯ СӨЗ ЖӘНЕ ТЕСТ</h2></header>
+
+<div class="container">
+    <div style="text-align: center; margin-bottom: 15px;">
+        <button class="btn-lang active" onclick="setLang('kz', this)">ҚАЗ</button>
+        <button class="btn-lang" onclick="setLang('ru', this)">РУС</button>
+    </div>
+
+    <div id="lock-screen">
+        <p id="lock-desc" style="font-weight: bold;"></p>
+        <select id="grade-select" style="width: 100%; padding: 10px; margin-bottom: 10px; border-radius: 8px;">
+            <option value="5-7">5 - 7 сынып</option>
+            <option value="8-9">8 - 9 сынып</option>
+            <option value="10-11">10 - 11 сынып</option>
+        </select>
+        <input type="text" id="puzzle-input" placeholder="PUZZLE-XXXX">
+        <button class="btn-main" onclick="verifyCode()" id="btn-verify">ТЕКСЕРУ</button>
+    </div>
+
+    <div id="quiz-area">
+        <div id="q-content"></div>
+    </div>
+
+    <div id="final-screen">
+        <h2 id="res-win" style="color: var(--success);"></h2>
+        <p id="res-label" style="color: #666;"></p>
+        <div id="res-code" style="font-size: 2em; font-weight: 900; color: var(--main);"></div>
+        
+        <img src="https://i.ibb.co/LzrV0Vp3/Whats-App-Image-2026-02-12-at-21-44-32.jpg" class="teacher-img">
+        
+        <div class="instruction-box" id="res-next"></div>
+    </div>
+</div>
+
+<script>
+    let lang = 'kz';
+    let currentQIdx = 0;
+    let selectedGrade = "";
+
+    const ui = {
+        kz: { 
+            h: "3-БЕКЕТ: ЛОГИКА", lock: "Сыныбыңызды таңдап, 1-бекеттің кодын енгізіңіз:", verify: "ТЕКСЕРУ",
+            err_code: "Қате код! Осы сыныпқа бұл код келмейді.", win: "ЖАРАЙСЫҢ!", 
+            label: "Сенің құпия кодың:", next: "Келесі код ВАХТЕРДЕ! Оған осы кодты көрсетіп, ФИНАЛ кодын ал.", err_ans: "Қате! Тағы ойлан." 
+        },
+        ru: { 
+            h: "ЭТАП 3: ЛОГИКА", lock: "Выберите класс и введите код 1-этапа:", verify: "ПРОВЕРИТЬ",
+            err_code: "Неверный код! Код не подходит для этого класса.", win: "ОТЛИЧНО!", 
+            label: "Твой секретный код:", next: "Следующий код у ВАХТЕРА! Покажи ему этот код и получи код ФИНАЛА.", err_ans: "Ошибка! Подумай еще." 
+        }
+    };
+
+    const questions = {
+        "5-7": [
+            { qk: "Компьютердің «миы»?", qr: "«Мозг» компьютера?", opts: ["Монитор", "Процессор", "Тінтуір"], corr: 1 },
+            { qk: "Сурет салатын бағдарлама?", qr: "Программа для рисования?", opts: ["Paint", "Word", "Excel"], corr: 0 },
+            { qk: "Мәтін жазатын құрылғы?", qr: "Устройство для ввода текста?", opts: ["Сканер", "Пернетақта", "Колонка"], corr: 1 }
+        ],
+        "8-9": [
+            { qk: "Ctrl+C командасы не істейді?", qr: "Что делает команда Ctrl+C?", opts: ["Қою", "Жою", "Көшіру"], corr: 2 },
+            { qk: "Ақпаратты өлшеу бірлігі?", qr: "Единица измерения информации?", opts: ["Метр", "Байт", "Литр"], corr: 1 },
+            { qk: "Python-да экранға шығару?", qr: "Вывод на экран в Python?", opts: ["input()", "print()", "write()"], corr: 1 }
+        ],
+        "10-11": [
+            { qk: "HTML-дегі кесте тегі?", qr: "Тег таблицы в HTML?", opts: ["<list>", "<table>", "<img>"], corr: 1 },
+            { qk: "Дүниежүзілік желі?", qr: "Всемирная паутина?", opts: ["WWW", "LAN", "IP"], corr: 0 },
+            { qk: "CSS не үшін жауап береді?", qr: "За что отвечает CSS?", opts: ["Логика", "Стиль/Дизайн", "Деректер"], corr: 1 }
+        ]
+    };
+
+    function setLang(l, btn) {
+        lang = l;
+        document.querySelectorAll('.btn-lang').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('h-title').innerText = ui[lang].h;
+        document.getElementById('lock-desc').innerText = ui[lang].lock;
+        document.getElementById('btn-verify').innerText = ui[lang].verify;
+    }
+
+    function verifyCode() {
+        selectedGrade = document.getElementById('grade-select').value;
+        const input = document.getElementById('puzzle-input').value.trim().toUpperCase();
+        
+        // Әр сыныптың өз коды: PUZZLE-57, PUZZLE-89, PUZZLE-1011
+        const correctCode = "PUZZLE-" + selectedGrade.replace("-", "");
+
+        if (input === correctCode) {
+            document.getElementById('lock-screen').style.display = 'none';
+            document.getElementById('quiz-area').style.display = 'block';
+            renderQuiz();
+        } else {
+            alert(ui[lang].err_code);
+        }
+    }
+
+    function renderQuiz() {
+        const q = questions[selectedGrade][currentQIdx];
+        const area = document.getElementById('q-content');
+        area.innerHTML = `
+            <p><strong>${currentQIdx + 1}/3. ${lang === 'kz' ? q.qk : q.qr}</strong></p>
+            ${q.opts.map((opt, i) => `
+                <div class="option" onclick="checkAnswer(${i}, ${q.corr}, this)">${opt}</div>
+            `).join('')}
+        `;
+    }
+
+    function checkAnswer(sel, corr, el) {
+        if (sel === corr) {
+            el.classList.add('correct');
+            setTimeout(() => {
+                currentQIdx++;
+                if (currentQIdx < 3) renderQuiz();
+                else showFinal();
+            }, 500);
+        } else {
+            el.classList.add('wrong');
+            alert(ui[lang].err_ans);
+            setTimeout(() => el.classList.remove('wrong'), 500);
+        }
+    }
+
+    function showFinal() {
+        document.getElementById('quiz-area').style.display = 'none';
+        const final = document.getElementById('final-screen');
+        final.style.display = 'block';
+        
+        document.getElementById('res-win').innerText = ui[lang].win;
+        document.getElementById('res-label').innerText = ui[lang].label;
+        document.getElementById('res-code').innerText = "BOOK-" + selectedGrade.replace("-","");
+        document.getElementById('res-next').innerText = ui[lang].next;
+    }
+
+    setLang('kz', document.querySelector('.btn-lang'));
+</script>
+</body>
+</html>
